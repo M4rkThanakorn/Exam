@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Exam & Task Countdown - ตารางนับถอยหลังและจัดเวลาชีวิต</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style> body { font-family: 'Kanit', sans-serif; } </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen pb-12">
+
+  <!-- HEADER -->
+  <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 py-3 sticky top-0 z-50">
+    <div class="max-w-xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 font-bold text-sm">⏳</div>
+        <h1 class="text-base font-semibold text-slate-100">Exam & Task Planner</h1>
+      </div>
+      <button onclick="clearAllData()" class="text-xs bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 px-3 py-1.5 rounded-xl transition">ล้างข้อมูลทั้งหมด</button>
+    </div>
+  </header>
+
+  <main class="max-w-xl mx-auto p-4 space-y-4">
+    
+    <!-- ADD NEW TASK / EXAM FORM -->
+    <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-3 shadow-lg">
+      <div class="text-xs font-semibold text-slate-300 flex items-center gap-1.5 border-b border-slate-800 pb-2">
+        <span>➕ เพิ่มกำหนดการสอบ / งานสำคัญ</span>
+      </div>
+
+      <form onsubmit="addTask(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="text-slate-400 block mb-1">ชื่อวิชา / ชื่องานเดดไลน์</label>
+          <input type="text" id="taskTitle" required placeholder="เช่น สอบ POL2101, ส่งรายงานวิจัย" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-500 font-medium">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-slate-400 block mb-1">หมวดหมู่</label>
+            <select id="taskCategory" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-500">
+              <option value="exam">📚 สอบเก็บคะแนน / ปลายภาค</option>
+              <option value="assignment">📝 งาน / รายงาน</option>
+              <option value="personal">🎯 เป้าหมายส่วนตัว</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">วันและเวลาที่กำหนด</label>
+            <input type="datetime-local" id="taskTargetDate" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2 text-white focus:outline-none focus:border-amber-500">
+          </div>
+        </div>
+
+        <!-- DYNAMIC SUBTASK INPUT -->
+        <div class="space-y-2">
+          <label class="text-slate-400 block">หัวข้อที่ต้องอ่าน / เช็กลิสต์ย่อย</label>
+          <div id="subtaskInputsList" class="space-y-1.5">
+            <div class="flex gap-2">
+              <input type="text" class="subtask-input-item w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-white focus:outline-none focus:border-amber-500" placeholder="เช่น อ่านบทที่ 1">
+              <button type="button" onclick="addSubtaskInputField()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-xl border border-slate-700 text-xs font-bold">+</button>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold py-2.5 rounded-xl transition shadow-lg shadow-amber-950/40 mt-2">
+          + บันทึกกำหนดการนับถอยหลัง
+        </button>
+      </form>
+    </div>
+
+    <!-- MAIN COUNTDOWN CARDS -->
+    <div class="space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">รายการนับถอยหลัง D-Day</h2>
+        <span id="taskCountBadge" class="text-[10px] bg-slate-800 border border-slate-700 text-slate-300 px-2 py-0.5 rounded-full">0 รายการ</span>
+      </div>
+
+      <div id="countdownList" class="space-y-3">
+        <!-- Dynamic Cards -->
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    let tasks = JSON.parse(localStorage.getItem('user_countdown_tasks')) || [];
+
+    function saveTasks() {
+      localStorage.setItem('user_countdown_tasks', JSON.stringify(tasks));
+      render();
+    }
+
+    function addSubtaskInputField() {
+      const container = document.getElementById('subtaskInputsList');
+      const div = document.createElement('div');
+      div.className = 'flex gap-2';
+      div.innerHTML = `
+        <input type="text" class="subtask-input-item w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-white focus:outline-none focus:border-amber-500" placeholder="หัวข้อย่อยเพิ่มเติม...">
+        <button type="button" onclick="this.parentElement.remove()" class="bg-red-500/10 hover:bg-red-500/20 text-red-400 px-3 py-1.5 rounded-xl border border-red-500/20 text-xs">✕</button>
+      `;
+      container.appendChild(div);
+    }
+
+    function resetSubtaskInputs() {
+      const container = document.getElementById('subtaskInputsList');
+      container.innerHTML = `
+        <div class="flex gap-2">
+          <input type="text" class="subtask-input-item w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-white focus:outline-none focus:border-amber-500" placeholder="เช่น อ่านบทที่ 1">
+          <button type="button" onclick="addSubtaskInputField()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-xl border border-slate-700 text-xs font-bold">+</button>
+        </div>
+      `;
+    }
+
+    function addTask(e) {
+      e.preventDefault();
+      const title = document.getElementById('taskTitle').value.trim();
+      const category = document.getElementById('taskCategory').value;
+      const targetDate = document.getElementById('taskTargetDate').value;
+
+      if (!title || !targetDate) return;
+
+      const subtaskInputs = document.querySelectorAll('.subtask-input-item');
+      const subtasks = [];
+      subtaskInputs.forEach(input => {
+        const val = input.value.trim();
+        if (val) subtasks.push({ text: val, done: false });
+      });
+
+      tasks.push({
+        id: Date.now(),
+        title,
+        category,
+        targetDate,
+        subtasks
+      });
+
+      document.getElementById('taskTitle').value = '';
+      document.getElementById('taskTargetDate').value = '';
+      resetSubtaskInputs();
+
+      saveTasks();
+    }
+
+    function toggleSubtask(taskId, subtaskIndex) {
+      const task = tasks.find(t => t.id === taskId);
+      if (task && task.subtasks[subtaskIndex]) {
+        task.subtasks[subtaskIndex].done = !task.subtasks[subtaskIndex].done;
+        saveTasks();
+      }
+    }
+
+    function deleteTask(id) {
+      if (confirm('ต้องการลบกำหนดการนี้ใช่หรือไม่?')) {
+        tasks = tasks.filter(t => t.id !== id);
+        saveTasks();
+      }
+    }
+
+    function clearAllData() {
+      if (confirm('⚠️ ตกลงที่จะล้างกำหนดการนับถอยหลังทั้งหมดใช่หรือไม่?')) {
+        tasks = [];
+        localStorage.removeItem('user_countdown_tasks');
+        render();
+      }
+    }
+
+    function getDDayStatus(targetDateStr) {
+      const target = new Date(targetDateStr).getTime();
+      const now = new Date().getTime();
+      const diffTime = target - now;
+
+      if (diffTime < 0) {
+        const pastDays = Math.floor(Math.abs(diffTime) / (1000 * 60 * 60 * 24));
+        return { label: pastDays === 0 ? 'จบวันนี้' : `ผ่านไป ${pastDays} วัน`, isPassed: true, days: -1 };
+      }
+
+      const days = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diffTime % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+
+      if (days === 0) {
+        return { label: `อีก ${hours} ชม.`, isPassed: false, isToday: true, days: 0 };
+      }
+
+      return { label: `D-${days}`, isPassed: false, isToday: false, days };
+    }
+
+    function render() {
+      const container = document.getElementById('countdownList');
+      container.innerHTML = '';
+
+      document.getElementById('taskCountBadge').innerText = `${tasks.length} รายการ`;
+
+      if (tasks.length === 0) {
+        container.innerHTML = `
+          <div class="bg-slate-900 border border-slate-800 p-8 rounded-2xl text-center text-slate-500 text-xs">
+            ยังไม่มีกำหนดการนับถอยหลัง เพิ่มวิชาสอบหรือเดดไลน์งานด้านบนได้เลย!
+          </div>
+        `;
+        return;
+      }
+
+      // Sort by status (Active first, Passed last) and nearest date
+      tasks.sort((a, b) => {
+        const statusA = getDDayStatus(a.targetDate);
+        const statusB = getDDayStatus(b.targetDate);
+        if (statusA.isPassed !== statusB.isPassed) {
+          return statusA.isPassed ? 1 : -1;
+        }
+        return new Date(a.targetDate) - new Date(b.targetDate);
+      });
+
+      tasks.forEach(task => {
+        const dday = getDDayStatus(task.targetDate);
+        const dateObj = new Date(task.targetDate);
+        const formattedDate = dateObj.toLocaleDateString('th-TH', { 
+          day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' 
+        });
+
+        const completedSubtasks = task.subtasks.filter(s => s.done).length;
+        const totalSubtasks = task.subtasks.length;
+        const progressPct = totalSubtasks > 0 ? Math.round((completedSubtasks / totalSubtasks) * 100) : 0;
+
+        let categoryBadge = '📚 สอบ';
+        if (task.category === 'assignment') categoryBadge = '📝 งาน';
+        if (task.category === 'personal') categoryBadge = '🎯 เป้าหมาย';
+
+        let ddayBg = 'bg-amber-500/20 text-amber-400 border-amber-500/30';
+        if (dday.isPassed) ddayBg = 'bg-slate-800 text-slate-500 border-slate-700';
+        else if (dday.days >= 0 && dday.days <= 3) ddayBg = 'bg-rose-500/20 text-rose-400 border-rose-500/30 animate-pulse';
+
+        const card = document.createElement('div');
+        card.className = `bg-slate-900 border ${dday.days >= 0 && dday.days <= 3 && !dday.isPassed ? 'border-rose-500/40' : 'border-slate-800'} p-4 rounded-2xl space-y-3 relative shadow-md ${dday.isPassed ? 'opacity-60' : ''}`;
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-slate-300 font-medium">${categoryBadge}</span>
+                <span class="text-[11px] text-slate-400">📅 ${formattedDate}</span>
+              </div>
+              <h3 class="font-bold text-slate-100 text-sm leading-snug">${task.title}</h3>
+            </div>
+            <div class="text-right flex-shrink-0">
+              <span class="px-3 py-1.5 rounded-xl border text-xs font-bold ${ddayBg}">
+                ${dday.label}
+              </span>
+            </div>
+          </div>
+
+          <!-- PROGRESS BAR (IF SUBTASKS EXIST) -->
+          ${totalSubtasks > 0 ? `
+            <div class="space-y-1.5 pt-1">
+              <div class="flex justify-between text-[10px] text-slate-400">
+                <span>ความคืบหน้าการอ่าน/เตรียมตัว</span>
+                <span class="font-semibold text-emerald-400">${progressPct}% (${completedSubtasks}/${totalSubtasks})</span>
+              </div>
+              <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
+                <div class="bg-emerald-500 h-full transition-all duration-300" style="width: ${progressPct}%"></div>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- SUBTASKS CHECKLIST -->
+          ${totalSubtasks > 0 ? `
+            <div class="space-y-1.5 pt-2 border-t border-slate-800/60">
+              <p class="text-[10px] text-slate-400 font-medium">เช็กลิสต์ย่อย:</p>
+              <div class="grid grid-cols-1 gap-1">
+                ${task.subtasks.map((st, idx) => `
+                  <label class="flex items-center gap-2 bg-slate-950/60 px-2.5 py-1.5 rounded-xl border border-slate-800/80 text-xs cursor-pointer hover:bg-slate-950 transition">
+                    <input type="checkbox" ${st.done ? 'checked' : ''} onchange="toggleSubtask(${task.id}, ${idx})" class="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0">
+                    <span class="${st.done ? 'line-through text-slate-500' : 'text-slate-300'} text-[11px]">${st.text}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="flex justify-end pt-1">
+            <button onclick="deleteTask(${task.id})" class="text-[11px] text-slate-500 hover:text-red-400 transition">✕ ลบรายการ</button>
+          </div>
+        `;
+
+        container.appendChild(card);
+      });
+    }
+
+    // Refresh D-Day Status every minute
+    setInterval(render, 60000);
+
+    render();
+  </script>
+</body>
+</html>
